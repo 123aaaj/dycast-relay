@@ -1,13 +1,29 @@
 // Netlify relay for 十九直播 auth + keys
 // No secrets here. Only forwards to Cloudflare Pages/Worker.
-// Usage: https://<your-site>.netlify.app/.netlify/functions/relay?path=/api/card_check
-// Or via redirect in netlify.toml: /api/* -> /.netlify/functions/relay?path=/api/:splat
+// Direct call: https://<your-site>.netlify.app/.netlify/functions/relay?path=/api/auth/send-code
+// Direct path: https://<your-site>.netlify.app/api/auth/send-code
+// (the function handles /api/* itself via config.path; no redirect needed)
 
 const TARGET = "https://dycast-website.pages.dev";
 
+// /appPush and /appHeart have no such route on Pages;
+// the Worker route is /api/appPush and /api/appHeart.
+const PATH_ALIASES = {
+  "/appPush": "/api/appPush",
+  "/appHeart": "/api/appHeart",
+};
+
 export default async (req) => {
   const url = new URL(req.url);
-  const path = url.searchParams.get("path") || "/";
+  // Prefer the request pathname when the function handles the path directly
+  // (e.g. /api/auth/send-code). Fall back to ?path= for direct function calls.
+  let path = url.pathname;
+  if (path === "/.netlify/functions/relay" || path === "/") {
+    path = url.searchParams.get("path") || "/";
+  }
+  if (PATH_ALIASES[path]) {
+    path = PATH_ALIASES[path];
+  }
   // Keep other query params
   const qs = new URLSearchParams(url.searchParams);
   qs.delete("path");
@@ -44,5 +60,5 @@ export default async (req) => {
 };
 
 export const config = {
-  path: "/.netlify/functions/relay",
+  path: ["/.netlify/functions/relay", "/api/*", "/appPush", "/appHeart"],
 };
